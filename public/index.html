@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="轻待办 QingTodo —— 一句话记待办，按截止日稳稳交付的轻量个人待办 Web 应用。">
+  <title>轻待办 QingTodo · 一句话记待办</title>
+  <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- 登录 / 注册视图 -->
+  <main id="auth-view" class="auth-view hidden">
+    <section class="auth-card">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+        </span>
+        <span class="brand-name">轻待办 <em>QingTodo</em></span>
+      </div>
+      <p class="tagline">一句话记待办，按截止日稳稳交付。</p>
+
+      <div class="tabs" role="tablist" aria-label="登录或注册">
+        <button type="button" id="tab-login" class="tab active" role="tab" aria-selected="true">登录</button>
+        <button type="button" id="tab-register" class="tab" role="tab" aria-selected="false">注册</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <label class="field">
+          <span>用户名</span>
+          <input id="auth-username" name="username" type="text" placeholder="3-20 位汉字、字母、数字或下划线" autocomplete="username" maxlength="20" required>
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input id="auth-password" name="password" type="password" placeholder="6-72 位密码" autocomplete="current-password" maxlength="72" required>
+        </label>
+        <p id="auth-error" class="form-error" role="alert" hidden></p>
+        <button type="submit" id="auth-submit" class="btn primary block">登录</button>
+      </form>
+
+      <p class="demo-hint">演示账号：<code>demo</code> / <code>demo123</code>（首次启动自动初始化种子数据）</p>
+    </section>
+
+    <aside class="auth-side">
+      <h2>为什么是「一句话」？</h2>
+      <ul class="feature-list">
+        <li>
+          <strong>一句话智能录入</strong>
+          <span>输入「明天 交高数作业 重要 #学习」，自动识别截止日期、优先级与分类。</span>
+        </li>
+        <li>
+          <strong>状态闭环不遗漏</strong>
+          <span>新增、编辑、勾选完成、恢复、删除；逾期与今日到期一目了然。</span>
+        </li>
+        <li>
+          <strong>数据按账号隔离</strong>
+          <span>每个人只看到自己的待办，密码加密存储，会话到期自动失效。</span>
+        </li>
+      </ul>
+    </aside>
+  </main>
+
+  <!-- 主应用视图 -->
+  <div id="app-view" class="app-view hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+        </span>
+        <span class="brand-name">轻待办 <em>QingTodo</em></span>
+      </div>
+      <div class="user-chip">
+        <span id="username-display"></span>
+        <button type="button" id="logout-btn" class="btn ghost small">退出</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <h1 id="greeting">今天要交什么？</h1>
+        <p id="today-line" class="muted"></p>
+      </section>
+
+      <section class="stats" id="stats" aria-label="统计概览">
+        <button type="button" class="stat-card" data-stat="total">
+          <span class="stat-label">全部</span>
+          <strong class="stat-value" id="stat-total">0</strong>
+        </button>
+        <button type="button" class="stat-card" data-stat="active">
+          <span class="stat-label">未完成</span>
+          <strong class="stat-value" id="stat-active">0</strong>
+        </button>
+        <button type="button" class="stat-card" data-stat="done">
+          <span class="stat-label">已完成</span>
+          <strong class="stat-value" id="stat-done">0</strong>
+        </button>
+        <button type="button" class="stat-card danger" data-stat="overdue">
+          <span class="stat-label">已逾期</span>
+          <strong class="stat-value" id="stat-overdue">0</strong>
+        </button>
+        <button type="button" class="stat-card accent" data-stat="dueToday">
+          <span class="stat-label">今日到期</span>
+          <strong class="stat-value" id="stat-dueToday">0</strong>
+        </button>
+      </section>
+
+      <section class="card quick-add">
+        <form id="quick-form" autocomplete="off">
+          <label class="sr-only" for="quick-input">快速添加待办</label>
+          <div class="quick-row">
+            <input id="quick-input" type="text" maxlength="200" placeholder="一句话记待办，例如：明天 交高数作业 重要 #学习" />
+            <button type="submit" class="btn primary">添加</button>
+          </div>
+        </form>
+        <div id="parse-preview" class="parse-preview" hidden>
+          <div class="parse-head">
+            <span class="parse-badge">智能解析</span>
+            <span id="parse-title" class="parse-title"></span>
+          </div>
+          <div class="parse-fields">
+            <label class="mini-field">
+              <span>截止日期</span>
+              <input id="parse-date" type="date">
+            </label>
+            <label class="mini-field">
+              <span>优先级</span>
+              <select id="parse-priority">
+                <option value="1">低</option>
+                <option value="2">中</option>
+                <option value="3">高</option>
+              </select>
+            </label>
+            <label class="mini-field">
+              <span>分类</span>
+              <select id="parse-category">
+                <option value="学习">学习</option>
+                <option value="工作">工作</option>
+                <option value="生活">生活</option>
+                <option value="其他">其他</option>
+              </select>
+            </label>
+          </div>
+          <p id="parse-hint" class="parse-hint muted"></p>
+        </div>
+      </section>
+
+      <section class="card toolbar">
+        <div class="segmented" id="status-filter" role="tablist" aria-label="状态筛选">
+          <button type="button" class="seg active" data-status="all">全部</button>
+          <button type="button" class="seg" data-status="active">未完成</button>
+          <button type="button" class="seg" data-status="done">已完成</button>
+          <button type="button" class="seg" data-status="overdue">已逾期</button>
+        </div>
+        <div class="toolbar-right">
+          <select id="category-filter" aria-label="分类筛选">
+            <option value="">全部分类</option>
+            <option value="学习">学习</option>
+            <option value="工作">工作</option>
+            <option value="生活">生活</option>
+            <option value="其他">其他</option>
+          </select>
+          <div class="search-box">
+            <label class="sr-only" for="search-input">搜索待办</label>
+            <input id="search-input" type="search" placeholder="搜索标题或备注…" maxlength="100">
+          </div>
+        </div>
+      </section>
+
+      <div class="list-head">
+        <span id="list-count" class="muted"></span>
+        <button type="button" id="refresh-btn" class="btn ghost small">刷新</button>
+      </div>
+
+      <ul id="todo-list" class="todo-list"></ul>
+
+      <div id="empty-state" class="empty hidden">
+        <div class="empty-mark" aria-hidden="true">✓</div>
+        <p id="empty-title">还没有待办</p>
+        <p id="empty-sub" class="muted">在上方输入一句话开始记录，例如「明天 交高数作业 重要 #学习」。</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- 编辑弹窗 -->
+  <div id="edit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <form id="edit-form" class="modal-card" novalidate>
+      <h2 id="edit-modal-title">编辑待办</h2>
+      <label class="field">
+        <span>标题</span>
+        <input id="edit-title" type="text" maxlength="100" required>
+      </label>
+      <label class="field">
+        <span>备注</span>
+        <textarea id="edit-notes" rows="3" maxlength="500" placeholder="补充说明（选填）"></textarea>
+      </label>
+      <div class="edit-grid">
+        <label class="field">
+          <span>分类</span>
+          <select id="edit-category">
+            <option value="学习">学习</option>
+            <option value="工作">工作</option>
+            <option value="生活">生活</option>
+            <option value="其他">其他</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>优先级</span>
+          <select id="edit-priority">
+            <option value="1">低</option>
+            <option value="2">中</option>
+            <option value="3">高</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>截止日期</span>
+          <input id="edit-duedate" type="date">
+        </label>
+      </div>
+      <p id="edit-error" class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" id="edit-cancel" class="btn ghost">取消</button>
+        <button type="submit" id="edit-save" class="btn primary">保存</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
