@@ -5,7 +5,6 @@ import { createApp } from "./app.mjs";
 import { loadConfig, ROOT_DIR } from "./config.mjs";
 import { seedDemo } from "./seed.mjs";
 
-/** 读取项目根目录 .env（若存在），不覆盖已注入的环境变量 */
 function loadDotEnv() {
   const file = path.join(ROOT_DIR, ".env");
   if (!fs.existsSync(file)) return;

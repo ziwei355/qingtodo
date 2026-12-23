@@ -3,7 +3,6 @@ import test from "node:test";
 
 import { parseQuickInput } from "../src/parser.mjs";
 
-// 固定基准时间：2026-12-23（周三）10:00
 const NOW = new Date(2026, 11, 23, 10, 0, 0);
 
 test("一句话同时解析日期、优先级、分类并清理标题", () => {

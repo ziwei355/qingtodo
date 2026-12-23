@@ -99,7 +99,6 @@
       });
   }
 
-  /* ---------------- 认证视图 ---------------- */
   function showAuth() {
     $("app-view").classList.add("hidden");
     $("auth-view").classList.remove("hidden");
@@ -160,7 +159,6 @@
       });
   }
 
-  /* ---------------- 主界面 ---------------- */
   function enterApp() {
     $("auth-view").classList.add("hidden");
     $("app-view").classList.remove("hidden");
@@ -358,7 +356,6 @@
       });
   }
 
-  /* ---------------- 一句话智能录入 ---------------- */
   let parseTimer = null;
   function scheduleParse() {
     if (parseTimer) clearTimeout(parseTimer);
@@ -377,7 +374,6 @@
           showPreview(data);
         })
         .catch(function () {
-          /* 解析失败不打断输入，提交时会再次解析或按原文创建 */
         });
     }, 260);
   }
@@ -435,7 +431,6 @@
       });
   }
 
-  /* ---------------- 编辑弹窗 ---------------- */
   function openEdit(todo) {
     state.editingId = todo.id;
     $("edit-title").value = todo.title;
@@ -486,7 +481,6 @@
       });
   }
 
-  /* ---------------- 筛选、搜索、统计卡 ---------------- */
   function setStatus(status) {
     state.filters.status = status;
     state.onlyToday = false;
@@ -521,7 +515,6 @@
     }
   }
 
-  /* ---------------- 启动 ---------------- */
   function bindEvents() {
     $("tab-login").addEventListener("click", function () {
       setAuthMode("login");

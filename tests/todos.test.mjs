@@ -17,19 +17,16 @@ test("待办 CRUD 与完成状态流转", async () => {
     assert.equal(todo.done, false);
     assert.equal(todo.completedAt, null);
 
-    // 勾选完成 → completedAt 写入
     const done = await request(srv.base, "PATCH", `/api/todos/${todo.id}`, { token, body: { done: true } });
     assert.equal(done.status, 200);
     assert.equal(done.json.todo.done, true);
     assert.ok(done.json.todo.completedAt);
 
-    // 恢复未完成 → completedAt 清空
     const undone = await request(srv.base, "PATCH", `/api/todos/${todo.id}`, { token, body: { done: false } });
     assert.equal(undone.status, 200);
     assert.equal(undone.json.todo.done, false);
     assert.equal(undone.json.todo.completedAt, null);
 
-    // 修改字段
     const edited = await request(srv.base, "PATCH", `/api/todos/${todo.id}`, {
       token,
       body: { title: "写实验报告（终稿）", priority: 2, dueDate: null }
@@ -38,7 +35,6 @@ test("待办 CRUD 与完成状态流转", async () => {
     assert.equal(edited.json.todo.title, "写实验报告（终稿）");
     assert.equal(edited.json.todo.dueDate, null);
 
-    // 删除后再查 404
     const del = await request(srv.base, "DELETE", `/api/todos/${todo.id}`, { token });
     assert.equal(del.status, 204);
     const gone = await request(srv.base, "GET", `/api/todos/${todo.id}`, { token });
@@ -97,11 +93,9 @@ test("数据隔离：用户之间不能读取、修改、删除对方的待办",
       assert.equal(res.json.error.code, "TODO_NOT_FOUND");
     }
 
-    // 未登录访问 401
     const anon = await request(srv.base, "GET", "/api/todos");
     assert.equal(anon.status, 401);
 
-    // Alice 的数据未被影响
     const mine = await request(srv.base, "GET", `/api/todos/${id}`, { token: tokenA });
     assert.equal(mine.status, 200);
     assert.equal(mine.json.todo.title, "Alice 的作业");
@@ -122,17 +116,14 @@ test("筛选、搜索、排序与统计概览", async () => {
     const done = await create({ title: "已完成的英语听力", category: "学习", priority: 2, dueDate: dateOffset(-1) });
     await request(srv.base, "PATCH", `/api/todos/${done.id}`, { token, body: { done: true } });
 
-    // 统计
     const all = await request(srv.base, "GET", "/api/todos", { token });
     assert.deepEqual(all.json.stats, { total: 5, active: 4, done: 1, overdue: 1, dueToday: 1 });
 
-    // 排序：未完成在前；有日期按日期升序（无日期靠后）；再按优先级降序
     assert.deepEqual(
       all.json.items.map((t) => t.id),
       [overdue.id, today.id, future.id, noDate.id, done.id]
     );
 
-    // 状态筛选
     const overdueList = await request(srv.base, "GET", "/api/todos?status=overdue", { token });
     assert.deepEqual(overdueList.json.items.map((t) => t.id), [overdue.id]);
     const doneList = await request(srv.base, "GET", "/api/todos?status=done", { token });
@@ -140,7 +131,6 @@ test("筛选、搜索、排序与统计概览", async () => {
     const activeList = await request(srv.base, "GET", "/api/todos?status=active", { token });
     assert.equal(activeList.json.items.length, 4);
 
-    // 分类筛选 + 关键词搜索（标题与备注）
     const study = await request(srv.base, "GET", "/api/todos?status=active&category=%E5%AD%A6%E4%B9%A0", { token });
     assert.deepEqual(study.json.items.map((t) => t.id), [overdue.id, today.id]);
     const searchNotes = await request(srv.base, "GET", "/api/todos?q=%E9%A9%BF%E7%AB%99", { token });
@@ -148,7 +138,6 @@ test("筛选、搜索、排序与统计概览", async () => {
     const searchTitle = await request(srv.base, "GET", `/api/todos?q=${encodeURIComponent("高数")}`, { token });
     assert.deepEqual(searchTitle.json.items.map((t) => t.id), [today.id]);
 
-    // 非法查询参数
     const badQuery = await request(srv.base, "GET", "/api/todos?status=unknown", { token });
     assert.equal(badQuery.status, 400);
     assert.equal(badQuery.json.error.code, "INVALID_QUERY");

@@ -3,10 +3,6 @@ import path from "node:path";
 
 import { APP_VERSION, ROOT_DIR } from "../src/config.mjs";
 
-/**
- * 构建脚本：校验必填产物 → 清理并生成 dist/ → 写入版本信息。
- * 部署时服务端优先读取 dist/（存在时），因此 CI 中的 build 阶段即为产物打包。
- */
 const required = ["index.html", "styles.css", "app.js", "404.html"];
 const publicDir = path.join(ROOT_DIR, "public");
 const distDir = path.join(ROOT_DIR, "dist");

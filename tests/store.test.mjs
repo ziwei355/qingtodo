@@ -17,7 +17,6 @@ test("数据层：写入后可重新加载（持久化）且健康检查通过",
     assert.ok(fs.existsSync(dataFile));
     assert.equal(store.checkHealth(), true);
 
-    // 模拟服务重启：用同一数据文件新建 store
     const reloaded = createStore({ dataFile });
     const again = reloaded.getTodo(user.id, todo.id);
     assert.ok(again);

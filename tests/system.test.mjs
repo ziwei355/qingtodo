@@ -30,7 +30,6 @@ test("静态页面：首页 200，未知页面返回 404 HTML", async () => {
     assert.match(notFound.headers.get("content-type"), /text\/html/);
     assert.ok(notFound.text.includes("404"));
 
-    // 路径穿越防护
     const traversal = await request(srv.base, "GET", "/..%2f..%2fpackage.json");
     assert.equal(traversal.status, 404);
   } finally {
@@ -55,7 +54,6 @@ test("错误处理：未知接口 404 JSON，非法 JSON 400，超大请求体 4
     assert.equal(huge.status, 413);
     assert.equal(huge.json.error.code, "PAYLOAD_TOO_LARGE");
 
-    // 方法不允许
     const wrongMethod = await request(srv.base, "DELETE", "/api/auth/login");
     assert.equal(wrongMethod.status, 404);
   } finally {

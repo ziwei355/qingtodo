@@ -70,7 +70,7 @@ function readJsonBody(req) {
     let size = 0;
     let rejected = false;
     req.on("data", (chunk) => {
-      if (rejected) return; // 已超限：丢弃剩余数据，等响应写回，避免直接 destroy 导致客户端收不到 413
+      if (rejected) return;
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
         rejected = true;
@@ -100,7 +100,6 @@ function readJsonBody(req) {
   });
 }
 
-/** 校验待办字段。partial=true 时只校验出现的字段（PATCH 用） */
 function validateTodoFields(body, { partial = false } = {}) {
   const out = {};
   const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
@@ -192,10 +191,6 @@ function computeStats(list) {
   );
 }
 
-/**
- * 创建应用（返回 Node HTTP handler，便于测试时直接注入临时数据文件）
- * @param {{ dataFile?: string, serveDir?: string, silent?: boolean, config?: object }} options
- */
 export function createApp(options = {}) {
   const config = {
     sessionTtlDays: 7,
@@ -216,7 +211,6 @@ export function createApp(options = {}) {
   }
 
   function requireUser(req) {
-    // 兼容两种携带方式：X-Auth-Token（部分托管网关会剥离 Authorization）与标准 Bearer
     const custom = typeof req.headers["x-auth-token"] === "string" ? req.headers["x-auth-token"].trim() : "";
     const header = req.headers.authorization || "";
     const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
@@ -230,7 +224,6 @@ export function createApp(options = {}) {
     const method = req.method;
     const pathname = url.pathname;
 
-    // ---------- 健康检查 ----------
     if (pathname === "/health") {
       if (method !== "GET") throw new HttpError(405, "METHOD_NOT_ALLOWED", "方法不允许");
       const dbOk = store.checkHealth();
@@ -246,7 +239,6 @@ export function createApp(options = {}) {
 
     if (!pathname.startsWith("/api/")) return false;
 
-    // ---------- 认证 ----------
     if (pathname === "/api/auth/register" && method === "POST") {
       const body = await readJsonBody(req);
       const { username, password } = body;
@@ -296,7 +288,6 @@ export function createApp(options = {}) {
       return true;
     }
 
-    // ---------- 一句话智能解析（亮点点）----------
     if (pathname === "/api/todos/parse" && method === "POST") {
       requireUser(req);
       const body = await readJsonBody(req);
@@ -307,7 +298,6 @@ export function createApp(options = {}) {
       return true;
     }
 
-    // ---------- 待办集合 ----------
     if (pathname === "/api/todos") {
       const { user } = requireUser(req);
       if (method === "GET") {
@@ -349,7 +339,6 @@ export function createApp(options = {}) {
       throw new HttpError(405, "METHOD_NOT_ALLOWED", "方法不允许");
     }
 
-    // ---------- 单个待办 ----------
     const todoMatch = pathname.match(/^\/api\/todos\/([A-Za-z0-9-]{1,64})$/);
     if (todoMatch) {
       const { user } = requireUser(req);

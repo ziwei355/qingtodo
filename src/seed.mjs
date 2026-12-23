@@ -7,10 +7,6 @@ const dayOffset = (n) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-/**
- * 初始化演示账号与种子数据；仅在没有任何用户时生效（幂等）。
- * @returns {boolean} 是否执行了初始化
- */
 export function seedDemo(store, { username = "demo", password = "demo123" } = {}) {
   if (store.countUsers() > 0) return false;
 
@@ -25,7 +21,6 @@ export function seedDemo(store, { username = "demo", password = "demo123" } = {}
   ];
   for (const item of seeds) store.createTodo(user.id, item);
 
-  // 一条已完成的记录，便于展示「已完成」筛选与统计
   const doneItem = store.createTodo(user.id, {
     title: "提交上周实验报告",
     notes: "已上传压缩包",

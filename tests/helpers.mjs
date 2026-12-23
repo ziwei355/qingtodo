@@ -5,7 +5,6 @@ import path from "node:path";
 
 import { createApp } from "../src/app.mjs";
 
-/** 启动一个使用临时数据文件的测试服务器 */
 export async function startTestServer() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qingtodo-test-"));
   const dataFile = path.join(dir, "db.json");
@@ -23,7 +22,6 @@ export async function startTestServer() {
   };
 }
 
-/** 发送 JSON 请求并解析响应 */
 export async function request(base, method, pathname, { token, body, rawBody } = {}) {
   const headers = {};
   if (token) {
@@ -49,14 +47,12 @@ export async function request(base, method, pathname, { token, body, rawBody } =
   return { status: res.status, json, text, headers: res.headers };
 }
 
-/** 注册一个测试用户并返回 token */
 export async function registerUser(base, username, password = "secret123") {
   const res = await request(base, "POST", "/api/auth/register", { body: { username, password } });
   if (res.status !== 201) throw new Error(`注册失败：${res.status} ${res.text}`);
   return res.json.token;
 }
 
-/** 生成相对今天的 YYYY-MM-DD */
 export function dateOffset(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);

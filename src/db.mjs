@@ -25,11 +25,6 @@ function loadData(dataFile) {
   };
 }
 
-/**
- * 创建数据存储。所有写操作立即以「写临时文件 + rename」原子落盘，
- * 避免进程中断时产生半截 JSON 文件。
- * @param {{ dataFile: string }} options
- */
 export function createStore({ dataFile }) {
   const data = loadData(dataFile);
 
@@ -46,7 +41,6 @@ export function createStore({ dataFile }) {
   }
 
   return {
-    // ---------- 用户 ----------
     findUserByUsername(username) {
       return data.users.find((u) => u.username === username) || null;
     },
@@ -65,7 +59,6 @@ export function createStore({ dataFile }) {
       return user;
     },
 
-    // ---------- 会话 ----------
     createSession(userId, ttlDays) {
       const token = crypto.randomBytes(32).toString("hex");
       const now = Date.now();
@@ -98,7 +91,6 @@ export function createStore({ dataFile }) {
       if (data.sessions.length !== before) save();
     },
 
-    // ---------- 待办（所有查询强制带 userId，实现数据隔离） ----------
     listTodos(userId) {
       return data.todos.filter((t) => t.userId === userId);
     },
@@ -145,7 +137,6 @@ export function createStore({ dataFile }) {
       return data.users.length;
     },
 
-    // ---------- 健康检查：尝试写入临时探针文件 ----------
     checkHealth() {
       try {
         fs.accessSync(path.dirname(dataFile), fs.constants.W_OK);

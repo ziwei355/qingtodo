@@ -1,9 +1,3 @@
-/**
- * 一句话智能解析（亮点功能 H1）
- * 将自然语言输入解析为结构化的待办字段：标题、分类、优先级、截止日期。
- * 纯本地规则实现，零外部依赖，便于单元测试与离线可用。
- */
-
 export const CATEGORIES = ["学习", "工作", "生活", "其他"];
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -35,7 +29,6 @@ function removeSpan(text, start, end) {
 }
 
 function parseDate(working, base) {
-  // 1. 相对日
   const relative = working.match(/大后天|后天|明天|明日|今天|今日/);
   if (relative) {
     const map = { 今天: 0, 今日: 0, 明天: 1, 明日: 1, 后天: 2, 大后天: 3 };
@@ -46,7 +39,6 @@ function parseDate(working, base) {
       rest: removeSpan(working, relative.index, relative.index + relative[0].length)
     };
   }
-  // 2. N 天后
   let m = working.match(/(\d+)\s*天后/);
   if (m) {
     const days = Number.parseInt(m[1], 10);
@@ -58,7 +50,6 @@ function parseDate(working, base) {
       };
     }
   }
-  // 3. 下周X / 下星期X
   m = working.match(/下(?:周|星期|礼拜)([一二三四五六日天])/);
   if (m) {
     const target = WEEKDAY_MAP[m[1]];
@@ -69,7 +60,6 @@ function parseDate(working, base) {
       rest: removeSpan(working, m.index, m.index + m[0].length)
     };
   }
-  // 4. 周X / 星期X / 礼拜X（今天之后最近的那个）
   m = working.match(/(?:周|星期|礼拜)([一二三四五六日天])/);
   if (m) {
     const target = WEEKDAY_MAP[m[1]];
@@ -81,7 +71,6 @@ function parseDate(working, base) {
       rest: removeSpan(working, m.index, m.index + m[0].length)
     };
   }
-  // 5. M月D日 / M月D号
   m = working.match(/(\d{1,2})月(\d{1,2})[日号]/);
   if (m) {
     const month = Number.parseInt(m[1], 10);
@@ -96,7 +85,6 @@ function parseDate(working, base) {
       rest: removeSpan(working, m.index, m.index + m[0].length)
     };
   }
-  // 6. M/D
   m = working.match(/(\d{1,2})\/(\d{1,2})/);
   if (m) {
     const month = Number.parseInt(m[1], 10);
@@ -114,10 +102,6 @@ function parseDate(working, base) {
   return null;
 }
 
-/**
- * @param {string} text 用户输入的一句话
- * @param {Date} [now] 基准时间（便于测试注入）
- */
 export function parseQuickInput(text, now = new Date()) {
   const raw = String(text ?? "").trim();
   const result = {
@@ -133,7 +117,6 @@ export function parseQuickInput(text, now = new Date()) {
   let working = raw;
   let explicitCategory = null;
 
-  // 1. 显式分类标签 #学习 等（无论是否识别为分类，都从标题中移除）
   working = working.replace(/#\s*([^\s#]{1,8})/g, (whole, name) => {
     const clean = name.replace(/[，,。.、;；:：]+$/, "");
     if (CATEGORIES.includes(clean)) {
@@ -144,7 +127,6 @@ export function parseQuickInput(text, now = new Date()) {
     return whole;
   });
 
-  // 2. 优先级关键词
   for (const rule of PRIORITY_RULES) {
     const hit = rule.words.find((word) => working.includes(word));
     if (hit) {
@@ -155,7 +137,6 @@ export function parseQuickInput(text, now = new Date()) {
     }
   }
 
-  // 3. 日期
   const dateHit = parseDate(working, base);
   if (dateHit) {
     result.dueDate = dateHit.dueDate;
@@ -163,10 +144,8 @@ export function parseQuickInput(text, now = new Date()) {
     working = dateHit.rest;
   }
 
-  // 4. 时间词（不参与日期计算，只清理标题）
   working = working.replace(TIME_WORDS, " ");
 
-  // 5. 分类：显式标签优先，否则按关键词归类
   if (explicitCategory) {
     result.category = explicitCategory;
   } else {
@@ -174,7 +153,6 @@ export function parseQuickInput(text, now = new Date()) {
     if (kw) result.category = kw.category;
   }
 
-  // 6. 清理标题
   const cleaned = working
     .replace(/\s+/g, " ")
     .replace(/^[\s，,。.、;；:：、-]+|[\s，,。.、;；:：、-]+$/g, "")
