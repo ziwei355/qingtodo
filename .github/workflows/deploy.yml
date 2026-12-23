@@ -1,0 +1,108 @@
+name: Deploy (main)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  # 门禁：与 CI 一致的 lint / test / build，任一失败即阻止后续部署
+  verify:
+    name: Verify before deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  deploy:
+    name: Deploy to production
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+      APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+    steps:
+      - name: Trigger platform deploy hook
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "::error::未配置 DEPLOY_HOOK_URL（Settings → Secrets and variables → Actions），已阻止发布"
+            exit 1
+          fi
+          echo "触发部署钩子…"
+          curl -fsS -X POST "$DEPLOY_HOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d "{\"ref\":\"$GITHUB_SHA\",\"source\":\"github-actions\"}" \
+            --max-time 60 \
+            -o /tmp/deploy-response.txt
+          echo "部署钩子响应："
+          cat /tmp/deploy-response.txt || true
+
+      - name: Post-deploy health check (/health)
+        run: |
+          if [ -z "$APP_BASE_URL" ]; then
+            echo "::warning::未配置 APP_BASE_URL 变量，跳过线上健康检查"
+            exit 0
+          fi
+          for i in $(seq 1 12); do
+            echo "第 $i 次探活：$APP_BASE_URL/health"
+            if curl -fsS --max-time 10 "$APP_BASE_URL/health" -o /tmp/health.json; then
+              cat /tmp/health.json
+              if grep -q '"status":"ok"' /tmp/health.json; then
+                echo "健康检查通过"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::error::健康检查连续失败，发布判定失败，请按 README 回滚步骤处理"
+          exit 1
+
+  rollback:
+    name: Rollback on failed deploy
+    needs: [deploy]
+    if: failure()
+    runs-on: ubuntu-latest
+    env:
+      ROLLBACK_HOOK_URL: ${{ secrets.ROLLBACK_HOOK_URL }}
+    steps:
+      - name: Trigger rollback hook (if configured)
+        run: |
+          if [ -z "$ROLLBACK_HOOK_URL" ]; then
+            echo "::warning::未配置 ROLLBACK_HOOK_URL，无法自动回滚。手动回滚步骤见 README「回滚与恢复」章节。"
+            exit 0
+          fi
+          echo "部署失败，触发回滚钩子…"
+          curl -fsS -X POST "$ROLLBACK_HOOK_URL" -H "Content-Type: application/json" -d '{"action":"rollback"}' --max-time 60
