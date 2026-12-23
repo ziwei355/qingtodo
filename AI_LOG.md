@@ -135,3 +135,12 @@ req.on("data", (chunk) => {
 | 4 | 前端与 ESLint 规范 | 是（63 处 lint 错误） | `eslint --fix` + 手动清理，lint 0 错误 |
 | 5 | CI/CD 与部署 | 是（lockfile 镜像源导致托管安装失败） | 改写 lockfile 为官方源 + `.npmrc`，发布成功 |
 | 6 | 线上部署联调 | **是（托管网关剥离 Authorization 导致线上 401）** | 增加 `X-Auth-Token` 兼容并补测试，重新发布验证通过（21 条测试全绿） |
+
+---
+
+## 补充：GitHub 推送与 Actions 真实运行记录
+
+- 仓库：`https://github.com/ziwei355/qingtodo`（Public），本地 `main` 全部提交推送成功（本机 HTTPS 直连被网络拦截，改用 SSH 443 + 仓库 Deploy Key 完成推送）。
+- **CI 工作流（`ci.yml`）真实运行成功**：push `main` 触发 → Checkout → Setup Node 20 → `npm ci` → Lint → 21 条测试 → Build → 上传 `dist` 产物，耗时约 21 秒，结论 Success。
+- **Deploy 工作流（`deploy.yml`）真实触发了失败阻断**：`Verify before deploy` 通过（36 秒）→ `Deploy to production` 因未配置 `DEPLOY_HOOK_URL` 按设计 `exit 1` 阻断发布（3 秒，注释提示「未配置 DEPLOY_HOOK_URL…已阻止发布」）→ `Rollback on failed deploy` 任务执行（3 秒，提示未配置 `ROLLBACK_HOOK_URL` 需按 README 手动回滚）。整条流水线结论为 Failure，验证了「门禁通过才发布、发布失败阻断并进入回滚流程」的设计。
+- 结论：CI 已完全在 GitHub 云端运行；CD 的部署钩子取决于目标平台，线上当前由 WorkBuddy 发布应用托管，接入任意 Deploy Hook 后 `deploy.yml` 即可完成自动发布与 `/health` 探活。

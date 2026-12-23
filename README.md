@@ -10,7 +10,8 @@
 | 系统线上地址 | https://qingtodo-app.app.workbuddy.host/?sharecode=LYSTMESCYL |
 | 健康检查 | https://qingtodo-app.app.workbuddy.host/health （首次访问请先打开上面的分享链接以通过访问校验） |
 | 演示账号 | `demo` / `demo123`（首次启动自动写入演示账号与 7 条种子待办） |
-| Git 仓库地址 | 【待填：代码推送到 GitHub 后的仓库地址，例如 https://github.com/你的用户名/qingtodo】 |
+| Git 仓库地址 | https://github.com/ziwei355/qingtodo |
+| GitHub Actions | 已真实运行：`CI` 成功（lint + 21 条测试 + 构建并上传 `dist`）；`Deploy (main)` 门禁通过后在部署步骤按设计失败阻断（未配置 `DEPLOY_HOOK_URL`）并触发回滚任务，详见仓库 Actions 页 |
 
 ## 功能清单
 
@@ -133,18 +134,19 @@ npm test
 | `ci.yml` | 任意分支 `push`、`pull_request` | checkout → setup-node 20（npm 缓存）→ `npm ci` → `npm run lint` → `npm test` → `npm run build` → 上传 `dist` 产物；任一步失败即失败 |
 | `deploy.yml` | `push` 到 `main`、手动触发 | `verify`（lint + test + build）→ `deploy`（校验 `DEPLOY_HOOK_URL` 密钥，POST 部署钩子，并对 `APP_BASE_URL/health` 连续探活 12 次）→ 若部署失败，`rollback` 任务尝试调用 `ROLLBACK_HOOK_URL` 回滚 |
 
-**首次推送 GitHub 后的配置步骤：**
+**仓库与真实运行情况：** 代码已推送到 `main`（14 次小步提交），push 后自动触发两条工作流并已实际运行：
 
-1. 在 GitHub 新建仓库（如 `qingtodo`），本地执行：
-   ```bash
-   git remote add origin https://github.com/<你的用户名>/qingtodo.git
-   git push -u origin main
-   ```
-2. 在仓库 `Settings → Secrets and variables → Actions` 中配置：
-   - `DEPLOY_HOOK_URL`：部署平台提供的 Deploy Hook（如 Render Deploy Hook、云服务器 webhook）；**未配置时 `deploy` 步骤会直接失败并阻止发布**；
-   - `ROLLBACK_HOOK_URL`（可选）：回滚钩子；
-   - Variables：`APP_BASE_URL`（线上地址，用于部署后 `/health` 探活）。
-3. **失败阻断记录复现方法**：新建分支，故意提交一处破坏测试的改动（例如修改 `tests/parser.test.mjs` 的期望值或让 `src/parser.mjs` 返回错误优先级）并推送，CI 会在 `Test` 步骤标红，PR 无法合并；随后提交修复 commit，流水线恢复绿色。截图保存 CI 失败页与修复后通过页即可。
+- `CI`：成功——`npm ci → lint → 21 条测试通过 → build`，上传 `dist` 产物；
+- `Deploy (main)`：`verify` 门禁成功 → `Deploy to production` 因未配置 `DEPLOY_HOOK_URL` 按设计失败并阻断发布 → `Rollback on failed deploy` 任务执行并提示手动回滚步骤。
+- 线上当前由 WorkBuddy 发布应用托管，因此 `deploy.yml` 的部署钩子尚未接入；接入任意 Deploy Hook（Render Deploy Hook、云服务器 webhook 等）后即可实现主分支自动发布。
+
+**启用自动部署所需配置（Settings → Secrets and variables → Actions）：**
+
+- `DEPLOY_HOOK_URL`：部署平台提供的 Deploy Hook（如 Render Deploy Hook、云服务器 webhook）；**未配置时 `deploy` 步骤会直接失败并阻止发布**；
+- `ROLLBACK_HOOK_URL`（可选）：回滚钩子；
+- Variables：`APP_BASE_URL`（线上地址，用于部署后 `/health` 探活）。
+
+**失败阻断记录复现方法**：新建分支，故意提交一处破坏测试的改动（例如修改 `tests/parser.test.mjs` 的期望值或让 `src/parser.mjs` 返回错误优先级）并推送，CI 会在 `Test` 步骤标红；修复后推送同一分支，流水线恢复绿色。
 
 ## 回滚与恢复
 
