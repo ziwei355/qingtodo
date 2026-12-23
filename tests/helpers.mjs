@@ -26,7 +26,10 @@ export async function startTestServer() {
 /** 发送 JSON 请求并解析响应 */
 export async function request(base, method, pathname, { token, body, rawBody } = {}) {
   const headers = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+    headers["X-Auth-Token"] = token;
+  }
   let payload;
   if (rawBody !== undefined) {
     headers["Content-Type"] = "application/json";

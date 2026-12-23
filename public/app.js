@@ -63,7 +63,10 @@
   function api(path, options) {
     const opts = options || {};
     const headers = {};
-    if (state.token) headers.Authorization = "Bearer " + state.token;
+    if (state.token) {
+      headers.Authorization = "Bearer " + state.token;
+      headers["X-Auth-Token"] = state.token;
+    }
     const init = { method: opts.method || "GET", headers: headers };
     if (opts.body !== undefined) {
       headers["Content-Type"] = "application/json";

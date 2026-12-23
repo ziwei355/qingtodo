@@ -55,6 +55,25 @@ test("注册校验：重复用户名 409，短密码/非法用户名 400", async
   }
 });
 
+test("鉴权头兼容：仅 Authorization Bearer 或仅 X-Auth-Token 均可访问", async () => {
+  const srv = await startTestServer();
+  try {
+    const token = await registerUser(srv.base, "student05");
+    const viaBearer = await fetch(`${srv.base}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.equal(viaBearer.status, 200);
+
+    const viaCustom = await fetch(`${srv.base}/api/auth/me`, {
+      headers: { "X-Auth-Token": token }
+    });
+    assert.equal(viaCustom.status, 200);
+    assert.equal((await viaCustom.json()).user.username, "student05");
+  } finally {
+    await srv.close();
+  }
+});
+
 test("登录：正确凭证 200，错误密码 401；密码不以明文入库", async () => {
   const srv = await startTestServer();
   try {

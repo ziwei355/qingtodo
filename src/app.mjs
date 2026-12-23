@@ -216,8 +216,11 @@ export function createApp(options = {}) {
   }
 
   function requireUser(req) {
+    // 兼容两种携带方式：X-Auth-Token（部分托管网关会剥离 Authorization）与标准 Bearer
+    const custom = typeof req.headers["x-auth-token"] === "string" ? req.headers["x-auth-token"].trim() : "";
     const header = req.headers.authorization || "";
-    const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    const token = custom || bearer;
     const user = store.getSessionUser(token);
     if (!user) throw new HttpError(401, "UNAUTHORIZED", "请先登录");
     return { user, token };
