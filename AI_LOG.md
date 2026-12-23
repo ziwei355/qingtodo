@@ -102,6 +102,27 @@ req.on("data", (chunk) => {
 - 补充 `concurrency` 防止并发部署；增加 `rollback` job（`if: failure()`）；
 - **部署排查（另一处真实问题）**：首次发布到 WorkBuddy 托管失败，报错 `SITES_INSTALL_FAILED / EALLOWREMOTE`，原因是 `package-lock.json` 由本机镜像生成，`resolved` 指向 `registry.npmmirror.com` 被托管沙箱判定为 remote 包拒绝安装。处理：将 lockfile 的 resolved 全部改写为 `https://registry.npmjs.org/` 并新增 `.npmrc` 固定官方源，重新发布成功，`/health` 返回 `{"status":"ok","db":"ok"}`。
 
+## 第 6 轮：线上部署联调（⚠️ 线上翻车：鉴权头被托管网关剥离）
+
+**现象**
+- 线上首次发布成功后，登录接口 `POST /api/auth/login` 返回 200 并带回 token，但随即 `/api/todos` 返回 401，前端被 `handleUnauthorized()` 踢回登录页；
+- 本地与自动化测试全部正常，curl 用 `Authorization: Bearer <token>` 访问线上 `/api/auth/me` 也是 401，而登录成功那一刻的 token 是刚签发的。
+
+**排查过程**
+1. 用 `curl` 对比：`/health` 连续两次 `uptimeSec` 由 319 → 322 单调递增，排除多实例/多副本导致会话落在别的进程；
+2. 临时在浏览器内注入探针脚本：`fetch('/api/auth/login') → 200`、`fetch('/health') → 200`，说明网络与网关可达、body 正常；
+3. 注册新用户后用刚返回的 token 立刻请求 `/api/auth/me` 仍为 401 → 判断托管网关在转发时剥离了 `Authorization` 请求头；
+4. 侧证：`POST /api/auth/login` 本身不需要 Authorization，因此能成功；所有需要鉴权的接口全部失败。
+
+**修正**
+- 后端 `requireUser` 同时支持 `X-Auth-Token` 自定义头与 `Authorization: Bearer`（自定义头优先）；
+- 前端 `api()` 同时发送两个头；
+- 新增测试「鉴权头兼容：仅 Authorization Bearer 或仅 X-Auth-Token 均可访问」，本地 21 条测试全部通过；
+- 重新发布后线上验证：浏览器登录 → 待办列表加载 7 条种子数据 → 输入「明天 交高数作业 重要 #学习」实时解析出「交高数作业 / 高 / 学习 / 明天」。
+
+**结论**
+本地测试通过不等于线上可用；跨网关部署时应先用 curl 对关键路径做端到端冒烟验证，并对鉴权头这类易被代理改写的字段准备兼容方案。
+
 ---
 
 ## 迭代小结
@@ -113,3 +134,4 @@ req.on("data", (chunk) => {
 | 3 | 请求体超限保护 | **是（被测试捕获：413 变连接重置）** | 改为丢弃剩余数据并正常写回 413，20 条测试全绿 |
 | 4 | 前端与 ESLint 规范 | 是（63 处 lint 错误） | `eslint --fix` + 手动清理，lint 0 错误 |
 | 5 | CI/CD 与部署 | 是（lockfile 镜像源导致托管安装失败） | 改写 lockfile 为官方源 + `.npmrc`，发布成功 |
+| 6 | 线上部署联调 | **是（托管网关剥离 Authorization 导致线上 401）** | 增加 `X-Auth-Token` 兼容并补测试，重新发布验证通过（21 条测试全绿） |

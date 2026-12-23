@@ -28,7 +28,7 @@
 | 前端 | 原生 HTML + CSS + JavaScript（无框架、无构建依赖） | 单页应用，响应式布局，零运行时依赖，加载快 |
 | 后端接口 | Node.js 20+ 原生 `node:http` | 无 Express 等第三方运行时依赖，接口路由与中间件自实现，便于理解与审计 |
 | 持久化 | JSON 文件存储（`data/db.json`）+ 原子写入 | 单端口服务即可部署，无需外部数据库；重启数据不丢失 |
-| 测试 | Node 内置 `node:test` + `fetch` | 20 条自动化测试，覆盖解析、存储、认证、待办、系统 |
+| 测试 | Node 内置 `node:test` + `fetch` | 21 条自动化测试，覆盖解析、存储、认证、待办、系统 |
 | 代码规范 | ESLint 9（flat config） | `npm run lint` |
 | CI/CD | GitHub Actions（`ci.yml`、`deploy.yml`） | push / PR 自动 lint + test + build；main 分支校验通过后触发部署钩子 + /health 探活，失败自动尝试回滚钩子 |
 | AI 编程工具 | WorkBuddy（Vibe Coding） | 过程记录见 `AI_LOG.md` |
@@ -61,7 +61,7 @@ npm run seed
 | --- | --- |
 | `npm start` | 启动生产服务（读取 `PORT`、`HOST`、`DATA_FILE` 等环境变量） |
 | `npm run dev` | 开发模式（`node --watch`，改代码自动重启） |
-| `npm test` | 运行全部自动化测试（20 条） |
+| `npm test` | 运行全部自动化测试（21 条） |
 | `npm run lint` | ESLint 代码规范检查 |
 | `npm run build` | 校验并生成 `dist/` 静态产物与 `version.json` |
 | `npm run ci` | 本地一键等价 CI：lint → test → build |
@@ -97,6 +97,8 @@ npm run seed
 
 完整契约、数据模型与验收标准见 [`spec.md`](./spec.md)。
 
+> 鉴权方式：除 `POST /api/auth/register`、`POST /api/auth/login`、`GET /health` 外，接口需在请求头携带 `Authorization: Bearer <token>` 或 `X-Auth-Token: <token>`（两者等价，后者用于兼容会剥离 `Authorization` 的托管网关）。
+
 ## 自动化测试
 
 ```bash
@@ -107,7 +109,7 @@ npm test
 | --- | --- | --- |
 | `tests/parser.test.mjs` | 7 | 一句话解析：相对日期、N 天后、周X / 下周X、M月D日、优先级、分类、边界输入 |
 | `tests/store.test.mjs` | 2 | 数据持久化（重启重载）、密码哈希加盐与校验 |
-| `tests/auth.test.mjs` | 3 | 注册 / 登录 / 退出 / me、重复用户名、短密码、明文密码不落库 |
+| `tests/auth.test.mjs` | 4 | 注册 / 登录 / 退出 / me、重复用户名、短密码、明文密码不落库、两种鉴权头兼容 |
 | `tests/todos.test.mjs` | 5 | CRUD 与完成状态流转、输入校验、用户间数据隔离、筛选排序统计、解析接口 |
 | `tests/system.test.mjs` | 3 | `/health`、静态页面与 404、路径穿越、404/400/413 错误处理 |
 
@@ -165,7 +167,7 @@ qingtodo/
 │  ├─ parser.mjs             # 一句话智能解析规则
 │  ├─ seed.mjs               # 演示账号与种子数据
 │  └─ config.mjs             # 环境配置
-├─ tests/                    # node:test 自动化测试（20 条）
+├─ tests/                    # node:test 自动化测试（21 条）
 ├─ spec.md                   # 需求规格、数据模型、接口契约、验收标准、小任务
 ├─ AI_LOG.md                 # Vibe Coding 提示词与迭代记录
 ├─ .env.example              # 环境变量示例（不含任何真实密钥）
